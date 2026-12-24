@@ -47,8 +47,26 @@ func (s *Store) List(limit, offset int) []Record {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	page := make([]Record, len(s.records))
-	copy(page, s.records)
+	if limit <= 0 {
+		limit = DefaultLimit
+	}
+	if limit > MaxLimit {
+		limit = MaxLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	if offset >= len(s.records) {
+		return []Record{}
+	}
+
+	end := offset + limit
+	if end < offset || end > len(s.records) {
+		end = len(s.records)
+	}
+
+	page := make([]Record, end-offset)
+	copy(page, s.records[offset:end])
 	return page
 }
 
@@ -61,6 +79,9 @@ func ParseLimitOffset(q url.Values) (limit, offset int) {
 		if v, err := strconv.Atoi(raw); err == nil && v > 0 {
 			limit = v
 		}
+	}
+	if limit > MaxLimit {
+		limit = MaxLimit
 	}
 
 	offset = 0
